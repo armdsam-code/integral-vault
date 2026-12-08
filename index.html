@@ -45,15 +45,19 @@ h1{font:700 clamp(36px,6.5vw,56px)/1.05 "Cabin Sketch",cursive;text-align:center
 .cover.clear{background:none;border:0;padding:0}
 .cover.gone{opacity:0;pointer-events:none}
 .cover p{margin:0;font:17px "Gochi Hand",cursive;color:var(--dim);position:relative;z-index:1;pointer-events:none}
-.cover b{font:700 64px/1 "Cabin Sketch",cursive;color:var(--pink)}
-.game{margin:34px auto 0;max-width:560px;text-align:center}
-.game h2{font:700 30px "Cabin Sketch",cursive;margin:0 0 4px;color:var(--pink)}
-.game p{margin:0 0 14px;font-family:"Gochi Hand",cursive;color:var(--dim)}
-.mem{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,2vw,14px);max-width:460px;margin:0 auto}
-.mem button{aspect-ratio:3/4;border-radius:12px;border:2px solid var(--chalk);background:repeating-linear-gradient(45deg,#ffffff08 0 8px,#ffffff16 8px 16px);color:transparent;font:700 clamp(34px,8vw,52px) "Cabin Sketch",cursive;cursor:pointer;transition:transform .35s,background .3s}
-.mem button.up{color:var(--chalk);background:#ffffff1c;transform:rotateY(180deg) scaleX(-1)}
-.mem button.ok{color:var(--yel);border-color:var(--yel);background:#f7e06b1a;transform:none;cursor:default}
-.mem button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.gbox{display:flex;justify-content:center}
+canvas.dust{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;touch-action:none;cursor:grab}
+.mem{display:grid;grid-template-columns:repeat(3,52px);gap:8px}
+.gb{width:52px;height:52px;border-radius:10px;border:2px solid var(--chalk);background:repeating-linear-gradient(45deg,#ffffff08 0 6px,#ffffff16 6px 12px);color:transparent;font:700 28px "Cabin Sketch",cursive;cursor:pointer;transition:transform .3s,background .3s,color .2s}
+.gb.up{color:var(--chalk);background:#ffffff22}
+.gb.ok{color:var(--yel);border-color:var(--yel);background:#f7e06b1a;cursor:default}
+.gb:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.order{position:relative;width:100%;height:120px;display:block}
+.order .gb{position:absolute;margin:-26px 0 0 -26px;border-radius:50%;background:none;color:var(--chalk)}
+.tiles{display:flex;gap:10px}
+.tiles .gb{width:58px;height:58px;background:#ffffff10;color:var(--pink);font-size:34px}
+.tiles .gb.ok{color:var(--yel)}
+.shake{animation:wob .4s}
 .card.veiled .go{opacity:.35;pointer-events:none}
 .math mjx-container{color:var(--chalk)}
 .go{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -90,10 +94,9 @@ h1{font:700 clamp(36px,6.5vw,56px)/1.05 "Cabin Sketch",cursive;text-align:center
 <header><span>Room 67 · after hours</span><span class="timer" id="timer">00:00</span></header>
 <main>
   <h1>The Integral Vault</h1>
-  <p class="lead">The problems are hidden. Find the matching pairs together: each pair reveals one integral. Then split up, solve, and open the padlock.</p>
+  <p class="lead">Split up! Each of you takes a problem: beat its mini-game to reveal the integral, solve it, and together you open the padlock.</p>
   <div class="lockbox"><div><div class="lock" id="lock"><div class="shackle"></div><div class="wheels" id="pin"><span>?</span><span>?</span><span>?</span><span>?</span></div></div>
   <div class="legend"><b>I₁</b><b>I₂</b><b>I₃</b><b>I₄</b></div></div></div>
-  <section class="game"><h2>Step 1 · Memory</h2><p id="gmsg">Flip two cards. Find the 4 pairs.</p><div class="mem" id="mem"></div></section>
   <div class="grid" id="cards"></div>
   <p class="meta" id="meta">0/4 solved · attempts: 0 · hints: 0</p>
 </main>
@@ -113,10 +116,10 @@ const L=[
  {tex:"I_3=\\int_0^1 (3x^2+2x)\\,dx",k:63,hints:["No trick: find an antiderivative directly.","An antiderivative of 3x² + 2x is x³ + x²."]},
  {tex:"I_4=\\int_0^1\\!\\!\\int_0^1 (x+y)\\,dy\\,dx",k:62,hints:["Integrate with respect to y first, x is a constant.","The inner integral gives x + 1/2."]}
 ];
-const S=['∫','π','e','√'];
+const G=['Wipe the chalk dust off','Mini memory: find the 3 pairs','Tap the numbers 1 → 6 in order','Turn every arrow to point up'];
 $('#cards').innerHTML=L.map((l,i)=>`<section class="card veiled" id="c${i}"><span class="check" aria-hidden="true">✓</span>
  <h2>Problem ${i+1} <small id="st${i}">digit ${i+1}</small></h2>
- <div class="math">\\[${l.tex}\\]<div class="cover" id="cv${i}"><b>${S[i]}</b><p>Find the ${S[i]} pair to reveal</p></div></div>
+ <div class="math">\\[${l.tex}\\]<div class="cover${i?'':' clear'}" id="cv${i}"><p id="gp${i}">${G[i]}</p><div class="gbox" id="g${i}"></div></div></div>
  <form class="go" data-i="${i}" autocomplete="off"><input disabled inputmode="decimal" aria-label="Answer to problem ${i+1}" placeholder="?"><button class="btn" type="submit">Check</button><button class="btn ghost" type="button" data-h="${i}">Hint</button></form>
  <p class="msg" id="m${i}" aria-live="polite"></p><div id="h${i}"></div></section>`).join('');
 
@@ -149,26 +152,55 @@ $('#cards').addEventListener('click',e=>{
   if(used[i]>=L[i].hints.length){$('#m'+i).className='msg';$('#m'+i).textContent='No more hints for this one.';return}
   const p=document.createElement('p');p.className='hint';p.textContent=L[i].hints[used[i]++];$('#h'+i).append(p);hints++;meta();
 });
-/* memory game: each pair found reveals one problem */
-const deck=[0,1,2,3,0,1,2,3].map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
-const mem=$('#mem'),gmsg=$('#gmsg');
-mem.innerHTML=deck.map((v,j)=>`<button type="button" data-v="${v}" aria-label="Card ${j+1}, face down">${S[v]}</button>`).join('');
-let open=[],busy=false,pairs=0,flips=0;
-mem.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||busy||b.classList.contains('up')||b.classList.contains('ok'))return;
-  b.classList.add('up');b.setAttribute('aria-label',`Card showing ${S[b.dataset.v]}`);open.push(b);
-  if(open.length<2)return;
-  flips++;const[a,c]=open;open=[];
-  if(a.dataset.v===c.dataset.v){
-    a.classList.replace('up','ok');c.classList.replace('up','ok');pairs++;
-    const i=+a.dataset.v;$('#cv'+i).classList.add('gone');$('#c'+i).classList.remove('veiled');$('#c'+i).querySelector('input').disabled=false;
-    $('#m'+i).className='msg';$('#m'+i).textContent='Revealed! Go solve it.';
-    gmsg.textContent=pairs<4?`Pair found! Problem ${i+1} is revealed. ${4-pairs} to go.`:`All pairs found in ${flips} tries. Now solve the four integrals!`;
-  }else{
-    busy=true;gmsg.textContent='No match… try again.';
-    setTimeout(()=>{[a,c].forEach(x=>{x.classList.remove('up');x.setAttribute('aria-label','Card, face down')});busy=false},reduce?300:900);
-  }
-});
+/* one mini-game per problem */
+const shuf=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+function reveal(i){const c=$('#c'+i);$('#cv'+i).classList.add('gone');c.classList.remove('veiled');c.querySelector('input').disabled=false;$('#m'+i).className='msg';$('#m'+i).textContent='Revealed! Now solve it.'}
+function nope(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+
+/* 1 — wipe the chalk dust */
+(()=>{const cover=$('#cv0'),cv=document.createElement('canvas');cv.className='dust';cover.prepend(cv);
+  const ctx=cv.getContext('2d');let down=false,last=null,moves=0,done=false;
+  function paint(){const r=cover.getBoundingClientRect();if(!r.width){requestAnimationFrame(paint);return}
+    cv.width=r.width;cv.height=r.height;ctx.fillStyle='#d9ddd2';ctx.fillRect(0,0,cv.width,cv.height);
+    for(let k=0;k<900;k++){ctx.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'120,130,120'},${Math.random()*.35})`;ctx.fillRect(Math.random()*cv.width,Math.random()*cv.height,1+Math.random()*4,1+Math.random()*2)}}
+  requestAnimationFrame(paint);
+  const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  function check(){const d=ctx.getImageData(0,0,cv.width,cv.height).data;let n=0,t=0;for(let k=3;k<d.length;k+=160){t++;if(d[k]===0)n++}
+    if(!done&&n/t>.6){done=true;reveal(0)}}
+  cv.addEventListener('pointerdown',e=>{down=true;last=pt(e);cv.setPointerCapture(e.pointerId);$('#gp0').style.opacity=0});
+  cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);ctx.globalCompositeOperation='destination-out';ctx.lineWidth=46;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke();last=p;if(++moves%20===0)check()});
+  const up=()=>{if(down){down=false;check()}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+})();
+
+/* 2 — mini memory, 3 pairs */
+(()=>{const box=$('#g1');box.className='gbox mem';const S=['∫','π','√'];
+  box.innerHTML=shuf([0,1,2,0,1,2]).map(v=>`<button type="button" class="gb" data-v="${v}" aria-label="Card face down">${S[v]}</button>`).join('');
+  let open=[],busy=false,pairs=0;
+  box.addEventListener('click',e=>{const b=e.target.closest('.gb');if(!b||busy||b.classList.contains('up')||b.classList.contains('ok'))return;
+    b.classList.add('up');b.setAttribute('aria-label','Card showing '+S[b.dataset.v]);open.push(b);if(open.length<2)return;
+    const[a,c]=open;open=[];
+    if(a.dataset.v===c.dataset.v){a.classList.replace('up','ok');c.classList.replace('up','ok');if(++pairs===3)setTimeout(()=>reveal(1),400)}
+    else{busy=true;setTimeout(()=>{[a,c].forEach(x=>{x.classList.remove('up');x.setAttribute('aria-label','Card face down')});busy=false},reduce?300:800)}});
+})();
+
+/* 3 — tap 1 to 6 in order */
+(()=>{const box=$('#g2');box.className='gbox order';
+  const cells=shuf([0,1,2,3,4,5,6,7]).slice(0,6);
+  box.innerHTML=cells.map((c,j)=>{const x=((c%4)+.5)/4*100+(Math.random()-.5)*8,y=((c/4|0)+.5)/2*100+(Math.random()-.5)*16;return`<button type="button" class="gb" data-n="${j+1}" style="left:${x}%;top:${y}%">${j+1}</button>`}).join('');
+  let next=1;
+  box.addEventListener('click',e=>{const b=e.target.closest('.gb');if(!b||b.classList.contains('ok'))return;
+    if(+b.dataset.n===next){b.classList.add('ok');if(++next>6)setTimeout(()=>reveal(2),400)}
+    else{next=1;box.querySelectorAll('.gb').forEach(x=>x.classList.remove('ok'));nope(box);$('#gp2').textContent='Wrong order! Start again from 1.'}});
+})();
+
+/* 4 — rotate arrows up */
+(()=>{const box=$('#g3');box.className='gbox tiles';
+  const rot=[0,0,0,0].map(()=>1+Math.random()*3|0),deg=rot.map(r=>r*90);
+  box.innerHTML=rot.map((r,j)=>`<button type="button" class="gb" aria-label="Arrow ${j+1}, tap to turn" style="transform:rotate(${deg[j]}deg)">↑</button>`).join('');
+  const bs=[...box.querySelectorAll('.gb')];
+  bs.forEach((b,j)=>b.addEventListener('click',()=>{if(rot.every(r=>r===0))return;rot[j]=(rot[j]+1)%4;deg[j]+=90;b.style.transform=`rotate(${deg[j]}deg)`;b.classList.toggle('ok',rot[j]===0);
+    if(rot.every(r=>r===0))setTimeout(()=>reveal(3),500)}));
+})();
 $('#again').addEventListener('click',()=>location.reload());
 }
 </script>
