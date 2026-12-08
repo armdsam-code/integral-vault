@@ -46,17 +46,22 @@ h1{font:700 clamp(36px,6.5vw,56px)/1.05 "Cabin Sketch",cursive;text-align:center
 .cover.gone{opacity:0;pointer-events:none}
 .cover p{margin:0;font:17px "Gochi Hand",cursive;color:var(--dim);position:relative;z-index:1;pointer-events:none}
 .gbox{display:flex;justify-content:center}
-canvas.dust{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;touch-action:none;cursor:grab}
-.mem{display:grid;grid-template-columns:repeat(3,52px);gap:8px}
-.gb{width:52px;height:52px;border-radius:10px;border:2px solid var(--chalk);background:repeating-linear-gradient(45deg,#ffffff08 0 6px,#ffffff16 6px 12px);color:transparent;font:700 28px "Cabin Sketch",cursive;cursor:pointer;transition:transform .3s,background .3s,color .2s}
-.gb.up{color:var(--chalk);background:#ffffff22}
-.gb.ok{color:var(--yel);border-color:var(--yel);background:#f7e06b1a;cursor:default}
-.gb:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-.order{position:relative;width:100%;height:120px;display:block}
-.order .gb{position:absolute;margin:-26px 0 0 -26px;border-radius:50%;background:none;color:var(--chalk)}
-.tiles{display:flex;gap:10px}
-.tiles .gb{width:58px;height:58px;background:#ffffff10;color:var(--pink);font-size:34px}
-.tiles .gb.ok{color:var(--yel)}
+.card.veiled .math{min-height:340px}
+.cover p{font-size:15px;max-width:26em;text-align:center}
+.pz{--s:44px;position:relative;display:grid;grid-template-columns:repeat(var(--n),var(--s));border:2px solid var(--chalk);border-radius:6px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pz.six{--s:38px}
+.pz .c{width:var(--s);height:var(--s);display:grid;place-items:center;border:1px solid #f3f1e733;font:700 22px "Cabin Sketch",cursive;color:var(--chalk);cursor:pointer;position:relative}
+.pz .c.fix{color:var(--yel);cursor:default}
+.pz .c.err{color:var(--bad)!important;background:#ff8a7a22}
+.pz .c.br{border-right:2px solid var(--chalk)}.pz .c.bb{border-bottom:2px solid var(--chalk)}
+.zip .c.on{background:#f59bb52a}
+.zip .c i{width:30px;height:30px;border-radius:50%;background:var(--chalk);color:var(--board2);display:grid;place-items:center;font:700 18px "Cabin Sketch",cursive;font-style:normal;position:relative;z-index:1}
+.zip svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.qn .c{font-size:24px;color:var(--board2)}
+.tg .c{font-size:22px}
+.tg .c.s{color:var(--yel)}.tg .c.m{color:#bfe3f5}
+.tg b{position:absolute;z-index:2;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--board2);display:grid;place-items:center;font:700 13px/1 "Patrick Hand",cursive;color:var(--pink);pointer-events:none}
+.tg b.bad{color:var(--bad)}
 .shake{animation:wob .4s}
 .card.veiled .go{opacity:.35;pointer-events:none}
 .math mjx-container{color:var(--chalk)}
@@ -116,10 +121,10 @@ const L=[
  {tex:"I_3=\\int_0^1 (3x^2+2x)\\,dx",k:63,hints:["No trick: find an antiderivative directly.","An antiderivative of 3x² + 2x is x³ + x²."]},
  {tex:"I_4=\\int_0^1\\!\\!\\int_0^1 (x+y)\\,dy\\,dx",k:62,hints:["Integrate with respect to y first, x is a constant.","The inner integral gives x + 1/2."]}
 ];
-const G=['Wipe the chalk dust off','Mini memory: find the 3 pairs','Tap the numbers 1 → 6 in order','Turn every arrow to point up'];
+const G=['Zip: draw one path from 1 to 6 that fills every cell','Mini Sudoku: tap a cell to change it. 1 to 6 once per row, column and box','Queens: tap twice for a ♛. One per row, column and colour, never touching','Tango: 3 ☀ and 3 ☾ per row and column, never 3 alike in a row. = means same, × means different'];
 $('#cards').innerHTML=L.map((l,i)=>`<section class="card veiled" id="c${i}"><span class="check" aria-hidden="true">✓</span>
  <h2>Problem ${i+1} <small id="st${i}">digit ${i+1}</small></h2>
- <div class="math">\\[${l.tex}\\]<div class="cover${i?'':' clear'}" id="cv${i}"><p id="gp${i}">${G[i]}</p><div class="gbox" id="g${i}"></div></div></div>
+ <div class="math">\\[${l.tex}\\]<div class="cover" id="cv${i}"><p id="gp${i}">${G[i]}</p><div class="gbox" id="g${i}"></div></div></div>
  <form class="go" data-i="${i}" autocomplete="off"><input disabled inputmode="decimal" aria-label="Answer to problem ${i+1}" placeholder="?"><button class="btn" type="submit">Check</button><button class="btn ghost" type="button" data-h="${i}">Hint</button></form>
  <p class="msg" id="m${i}" aria-live="polite"></p><div id="h${i}"></div></section>`).join('');
 
@@ -152,54 +157,70 @@ $('#cards').addEventListener('click',e=>{
   if(used[i]>=L[i].hints.length){$('#m'+i).className='msg';$('#m'+i).textContent='No more hints for this one.';return}
   const p=document.createElement('p');p.className='hint';p.textContent=L[i].hints[used[i]++];$('#h'+i).append(p);hints++;meta();
 });
-/* one mini-game per problem */
-const shuf=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
-function reveal(i){const c=$('#c'+i);$('#cv'+i).classList.add('gone');c.classList.remove('veiled');c.querySelector('input').disabled=false;$('#m'+i).className='msg';$('#m'+i).textContent='Revealed! Now solve it.'}
-function nope(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+/* one LinkedIn-style puzzle per problem */
+function reveal(i){const c=$('#c'+i);$('#cv'+i).classList.add('gone');c.classList.remove('veiled');c.querySelector('input').disabled=false;$('#m'+i).className='msg';$('#m'+i).textContent='Puzzle solved! Now solve the integral.'}
+const mk=(box,cls,n)=>{box.className='gbox';const g=document.createElement('div');g.className='pz '+cls+(n===6?' six':'');g.style.setProperty('--n',n);box.append(g);return g};
+const cellsOf=(g,n,f)=>{g.innerHTML=Array.from({length:n*n},(_,k)=>f(k/n|0,k%n,k)).join('');return[...g.querySelectorAll('.c')]};
 
-/* 1 — wipe the chalk dust */
-(()=>{const cover=$('#cv0'),cv=document.createElement('canvas');cv.className='dust';cover.prepend(cv);
-  const ctx=cv.getContext('2d');let down=false,last=null,moves=0,done=false;
-  function paint(){const r=cover.getBoundingClientRect();if(!r.width){requestAnimationFrame(paint);return}
-    cv.width=r.width;cv.height=r.height;ctx.fillStyle='#d9ddd2';ctx.fillRect(0,0,cv.width,cv.height);
-    for(let k=0;k<900;k++){ctx.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'120,130,120'},${Math.random()*.35})`;ctx.fillRect(Math.random()*cv.width,Math.random()*cv.height,1+Math.random()*4,1+Math.random()*2)}}
-  requestAnimationFrame(paint);
-  const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  function check(){const d=ctx.getImageData(0,0,cv.width,cv.height).data;let n=0,t=0;for(let k=3;k<d.length;k+=160){t++;if(d[k]===0)n++}
-    if(!done&&n/t>.6){done=true;reveal(0)}}
-  cv.addEventListener('pointerdown',e=>{down=true;last=pt(e);cv.setPointerCapture(e.pointerId);$('#gp0').style.opacity=0});
-  cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);ctx.globalCompositeOperation='destination-out';ctx.lineWidth=46;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke();last=p;if(++moves%20===0)check()});
-  const up=()=>{if(down){down=false;check()}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* 1 — Zip 5x5 */
+(()=>{const n=5,g=mk($('#g0'),'zip',n);
+  const snake=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)snake.push(r*n+(r%2?n-1-c:c));
+  const num={};[0,7,12,16,21,24].forEach((p,j)=>num[snake[p]]=j+1);const last=6;
+  const cs=cellsOf(g,n,(r,c,k)=>`<div class="c" data-k="${k}">${num[k]?`<i>${num[k]}</i>`:''}</div>`);
+  g.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 ${n} ${n}" preserveAspectRatio="none"><polyline fill="none" stroke="#f59bb5" stroke-width=".32" stroke-linecap="round" stroke-linejoin="round" points=""/></svg>`);
+  const pl=g.querySelector('polyline');let path=[],down=false,won=false;
+  const adj=(a,b)=>Math.abs((a/n|0)-(b/n|0))+Math.abs(a%n-b%n)===1;
+  const nextNum=()=>path.filter(k=>num[k]).length+1;
+  function draw(){cs.forEach((c,k)=>c.classList.toggle('on',path.includes(k)));pl.setAttribute('points',path.map(k=>`${k%n+.5},${(k/n|0)+.5}`).join(' '));
+    if(!won&&path.length===n*n&&num[path[path.length-1]]===last){won=true;setTimeout(()=>reveal(0),400)}}
+  function step(k){if(k==null||won)return;const i=path.indexOf(k);
+    if(i>=0){path=path.slice(0,i+1);draw();return}
+    const t=path[path.length-1];if(t==null||!adj(t,k))return;if(num[k]&&num[k]!==nextNum())return;
+    path.push(k);draw()}
+  const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);const c=el&&el.closest('.zip .c');return c&&g.contains(c)?+c.dataset.k:null};
+  g.addEventListener('pointerdown',e=>{const k=at(e);if(k==null||won)return;if(!path.length||num[k]===1&&!path.includes(k)){if(num[k]!==1)return;path=[k];draw()}else step(k);down=true;g.setPointerCapture(e.pointerId)});
+  g.addEventListener('pointermove',e=>{if(down)step(at(e))});
+  const up=()=>down=false;g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
 })();
 
-/* 2 — mini memory, 3 pairs */
-(()=>{const box=$('#g1');box.className='gbox mem';const S=['∫','π','√'];
-  box.innerHTML=shuf([0,1,2,0,1,2]).map(v=>`<button type="button" class="gb" data-v="${v}" aria-label="Card face down">${S[v]}</button>`).join('');
-  let open=[],busy=false,pairs=0;
-  box.addEventListener('click',e=>{const b=e.target.closest('.gb');if(!b||busy||b.classList.contains('up')||b.classList.contains('ok'))return;
-    b.classList.add('up');b.setAttribute('aria-label','Card showing '+S[b.dataset.v]);open.push(b);if(open.length<2)return;
-    const[a,c]=open;open=[];
-    if(a.dataset.v===c.dataset.v){a.classList.replace('up','ok');c.classList.replace('up','ok');if(++pairs===3)setTimeout(()=>reveal(1),400)}
-    else{busy=true;setTimeout(()=>{[a,c].forEach(x=>{x.classList.remove('up');x.setAttribute('aria-label','Card face down')});busy=false},reduce?300:800)}});
+/* 2 — Mini Sudoku 6x6 */
+(()=>{const n=6,G=[[0, 0, 0, 0, 5, 6], [4, 5, 6, 0, 0, 0], [0, 3, 0, 5, 0, 0], [0, 6, 4, 2, 0, 0], [0, 0, 2, 0, 0, 5], [6, 0, 5, 3, 1, 0]],g=mk($('#g1'),'sd',n);const v=G.map(r=>r.slice());
+  const cs=cellsOf(g,n,(r,c)=>`<div class="c${G[r][c]?' fix':''}${c===2?' br':''}${r===1||r===3?' bb':''}" data-r="${r}" data-c="${c}">${G[r][c]||''}</div>`);
+  let won=false;
+  function check(){let full=true,bad=new Set();
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=v[r][c];if(!x){full=false;continue}
+      for(let k=0;k<n;k++){if(k!==c&&v[r][k]===x)bad.add(r*n+c);if(k!==r&&v[k][c]===x)bad.add(r*n+c)}
+      const br=(r>>1)*2,bc=c<3?0:3;for(let a=br;a<br+2;a++)for(let b=bc;b<bc+3;b++)if((a!==r||b!==c)&&v[a][b]===x)bad.add(r*n+c)}
+    cs.forEach((el,k)=>el.classList.toggle('err',bad.has(k)));
+    if(full&&!bad.size&&!won){won=true;setTimeout(()=>reveal(1),400)}}
+  g.addEventListener('click',e=>{const el=e.target.closest('.c');if(!el||el.classList.contains('fix')||won)return;const r=+el.dataset.r,c=+el.dataset.c;v[r][c]=(v[r][c]+1)%7;el.textContent=v[r][c]||'';check()});
 })();
 
-/* 3 — tap 1 to 6 in order */
-(()=>{const box=$('#g2');box.className='gbox order';
-  const cells=shuf([0,1,2,3,4,5,6,7]).slice(0,6);
-  box.innerHTML=cells.map((c,j)=>{const x=((c%4)+.5)/4*100+(Math.random()-.5)*8,y=((c/4|0)+.5)/2*100+(Math.random()-.5)*16;return`<button type="button" class="gb" data-n="${j+1}" style="left:${x}%;top:${y}%">${j+1}</button>`}).join('');
-  let next=1;
-  box.addEventListener('click',e=>{const b=e.target.closest('.gb');if(!b||b.classList.contains('ok'))return;
-    if(+b.dataset.n===next){b.classList.add('ok');if(++next>6)setTimeout(()=>reveal(2),400)}
-    else{next=1;box.querySelectorAll('.gb').forEach(x=>x.classList.remove('ok'));nope(box);$('#gp2').textContent='Wrong order! Start again from 1.'}});
+/* 3 — Queens 5x5 */
+(()=>{const n=5,R=[[0, 1, 2, 2, 2], [0, 1, 1, 1, 2], [0, 1, 1, 1, 2], [0, 3, 4, 2, 2], [3, 3, 4, 4, 2]],col=['#f59bb5','#f7e06b','#9fd8c9','#bfe3f5','#d8b4f0'],g=mk($('#g2'),'qn',n);const st=Array(n*n).fill(0);
+  const cs=cellsOf(g,n,(r,c,k)=>`<div class="c" data-k="${k}" style="background:${col[R[r][c]]}cc"></div>`);let won=false;
+  function check(){const q=st.map((s,k)=>s===2?k:-1).filter(k=>k>=0),bad=new Set();
+    q.forEach(a=>q.forEach(b=>{if(a===b)return;const ra=a/n|0,ca=a%n,rb=b/n|0,cb=b%n;
+      if(ra===rb||ca===cb||R[ra][ca]===R[rb][cb]||(Math.abs(ra-rb)<=1&&Math.abs(ca-cb)<=1))bad.add(a)}));
+    cs.forEach((el,k)=>el.classList.toggle('err',bad.has(k)));
+    if(q.length===n&&!bad.size&&!won){won=true;setTimeout(()=>reveal(2),400)}}
+  g.addEventListener('click',e=>{const el=e.target.closest('.c');if(!el||won)return;const k=+el.dataset.k;st[k]=(st[k]+1)%3;el.textContent=['','×','♛'][st[k]];check()});
 })();
 
-/* 4 — rotate arrows up */
-(()=>{const box=$('#g3');box.className='gbox tiles';
-  const rot=[0,0,0,0].map(()=>1+Math.random()*3|0),deg=rot.map(r=>r*90);
-  box.innerHTML=rot.map((r,j)=>`<button type="button" class="gb" aria-label="Arrow ${j+1}, tap to turn" style="transform:rotate(${deg[j]}deg)">↑</button>`).join('');
-  const bs=[...box.querySelectorAll('.gb')];
-  bs.forEach((b,j)=>b.addEventListener('click',()=>{if(rot.every(r=>r===0))return;rot[j]=(rot[j]+1)%4;deg[j]+=90;b.style.transform=`rotate(${deg[j]}deg)`;b.classList.toggle('ok',rot[j]===0);
-    if(rot.every(r=>r===0))setTimeout(()=>reveal(3),500)}));
+/* 4 — Tango 6x6 */
+(()=>{const n=6,GIV=[[1, 2, 0], [0, 0, 0], [1, 4, 1], [2, 3, 1], [4, 4, 0], [0, 2, 1], [2, 0, 0], [5, 4, 0], [5, 5, 1], [4, 1, 1], [3, 0, 1]],CON=[[3, 3, 4, 3, 0], [3, 4, 3, 5, 0], [4, 4, 5, 4, 1], [1, 1, 2, 1, 0], [0, 2, 1, 2, 0], [2, 3, 3, 3, 0], [4, 4, 4, 5, 1], [2, 1, 3, 1, 0], [0, 3, 1, 3, 1], [2, 4, 3, 4, 0]],g=mk($('#g3'),'tg',n);const v=Array(n*n).fill(-1),fix=new Set();
+  GIV.forEach(([r,c,x])=>{v[r*n+c]=x;fix.add(r*n+c)});
+  const sym=x=>x<0?'':x?'☾':'☀',cl=x=>x<0?'':x?' m':' s';
+  const cs=cellsOf(g,n,(r,c,k)=>`<div class="c${fix.has(k)?' fix':''}${cl(v[k])}" data-k="${k}">${sym(v[k])}</div>`);
+  CON.forEach(([r1,c1,r2,c2,eq])=>{const x=(r1===r2?c1+1:c1+.5)/n*100,y=(r1===r2?r1+.5:r1+1)/n*100;g.insertAdjacentHTML('beforeend',`<b style="left:${x}%;top:${y}%">${eq?'=':'×'}</b>`)});
+  const marks=[...g.querySelectorAll('b')];let won=false;
+  function check(){const bad=new Set(),lines=[];for(let i=0;i<n;i++){lines.push([...Array(n)].map((_,j)=>i*n+j));lines.push([...Array(n)].map((_,j)=>j*n+i))}
+    lines.forEach(L=>{[0,1].forEach(x=>{const ks=L.filter(k=>v[k]===x);if(ks.length>n/2)ks.forEach(k=>bad.add(k))});
+      for(let j=0;j+2<n;j++)if(v[L[j]]>=0&&v[L[j]]===v[L[j+1]]&&v[L[j]]===v[L[j+2]])[L[j],L[j+1],L[j+2]].forEach(k=>bad.add(k))});
+    let conOk=true;CON.forEach(([r1,c1,r2,c2,eq],j)=>{const a=v[r1*n+c1],b=v[r2*n+c2],wrong=a>=0&&b>=0&&(a===b)!==!!eq;marks[j].classList.toggle('bad',wrong);if(wrong){conOk=false;bad.add(r1*n+c1);bad.add(r2*n+c2)}});
+    cs.forEach((el,k)=>el.classList.toggle('err',bad.has(k)));
+    if(!won&&v.every(x=>x>=0)&&!bad.size&&conOk){won=true;setTimeout(()=>reveal(3),400)}}
+  g.addEventListener('click',e=>{const el=e.target.closest('.c');if(!el||won)return;const k=+el.dataset.k;if(fix.has(k))return;v[k]=v[k]===-1?0:v[k]===0?1:-1;el.textContent=sym(v[k]);el.className='c'+cl(v[k]);check()});
 })();
 $('#again').addEventListener('click',()=>location.reload());
 }
